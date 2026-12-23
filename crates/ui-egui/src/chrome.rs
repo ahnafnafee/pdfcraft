@@ -524,22 +524,61 @@ pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         });
 }
 
-/// The size of the rail's page and zoom fields: wide enough for "6400%", the largest zoom, in the
-/// 12 pt font, and inside the 45 pt the rail leaves.
+/// The widest and the height of the rail's page and zoom fields, inside their 1 pt border.
 const RAIL_FIELD_SIZE: [f32; 2] = [42.0, 22.0];
 /// Padding inside the rail's page and zoom fields.
 const RAIL_FIELD_MARGIN: egui::Vec2 = egui::vec2(1.0, 4.0);
+/// Clear space between a field's border and each edge of the rail's column, so a border never
+/// lands on the rail's own edge when a fractional display scale rounds it.
+const RAIL_FIELD_GAP: f32 = 3.0;
+/// The rail fields' font size, and the smallest it shrinks to for a long zoom such as "6400%".
+const RAIL_FONT: f32 = 12.0;
+const RAIL_FONT_MIN: f32 = 8.0;
+
+/// The width inside a rail field's border: what the column leaves after the gaps and the border,
+/// never more than [`RAIL_FIELD_SIZE`].
+fn rail_field_width(available: f32) -> f32 {
+    let room = available - 2.0 * (RAIL_FIELD_GAP + 1.0);
+    if room.is_finite() { room.clamp(16.0, RAIL_FIELD_SIZE[0]) } else { RAIL_FIELD_SIZE[0] }
+}
+
+/// The font size that fits text measured `natural` wide at [`RAIL_FONT`] into `room`.
+fn rail_font_size(natural: f32, room: f32) -> f32 {
+    if !(natural.is_finite() && room.is_finite()) || natural <= room || natural <= 0.0 {
+        return RAIL_FONT;
+    }
+    (RAIL_FONT * room / natural).floor().clamp(RAIL_FONT_MIN, RAIL_FONT)
+}
+
+/// The font for `text` in a rail field `width` wide: the usual size, smaller when it wouldn't fit.
+fn rail_field_font(ui: &egui::Ui, text: &str, width: f32) -> egui::FontId {
+    let natural = widgets::text_width(ui, text, &theme::medium(RAIL_FONT));
+    theme::medium(rail_font_size(natural, width - 2.0 * RAIL_FIELD_MARGIN.x - 2.0))
+}
+
+/// The rail's scrollbar: 3 pt wide, floating, 1 pt from the edge, so it fits in the gap the 34 pt
+/// panel buttons leave in the 45 pt column.
+fn rail_scroll_style() -> egui::style::ScrollStyle {
+    egui::style::ScrollStyle {
+        bar_width: 3.0,
+        floating_width: 3.0,
+        floating_allocated_width: 0.0,
+        bar_inner_margin: 0.0,
+        bar_outer_margin: 1.0,
+        ..egui::style::ScrollStyle::floating()
+    }
+}
 
 /// A field the rail can type in: boxed, and the same size whatever it holds, so the page and zoom
 /// fields match and fit the rail's width. Sized outright: a text field is at least a control wide.
-fn rail_field(ui: &mut egui::Ui, t: &Tokens, edit: egui::TextEdit<'_>) -> egui::Response {
+fn rail_field(ui: &mut egui::Ui, t: &Tokens, width: f32, edit: egui::TextEdit<'_>) -> egui::Response {
     egui::Frame::NONE
         .fill(t.field)
         .stroke(Stroke::new(1.0, t.border))
         .corner_radius(CornerRadius::same(5))
         .show(ui, |ui| {
             ui.spacing_mut().interact_size.x = 0.0;
-            ui.add_sized(RAIL_FIELD_SIZE, edit)
+            ui.add_sized([width, RAIL_FIELD_SIZE[1]], edit)
         })
         .inner
 }
@@ -584,6 +623,10 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     items.push(item(RightPanel::Tags, "tag", "Tags", None));
     let view = &mut app.views[index];
     let mut page_display = None;
+    // The panel buttons' scrollbar (a short window): thin and floating at the rail's edge, in
+    // the gap beside the buttons instead of over them. Restored after the rail.
+    let scroll = ui.spacing().scroll;
+    ui.spacing_mut().scroll = rail_scroll_style();
     let rail = Rail::new(egui::Id::unique("rail"))
         .edge(app.side_panels.rail_edge())
         .width(49.0)
@@ -620,8 +663,9 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 // Out and in side by side right under the zoom field, so they are found with it.
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
-                    // Two buttons across the rail, each leaving a pixel to the rail's edge.
-                    let side = (ui.available_width() / 2.0).floor();
+                    // Two buttons across the rail, clear of its edges like the fields.
+                    let side = ((ui.available_width() - 2.0 * RAIL_FIELD_GAP) / 2.0).floor().clamp(12.0, 22.0);
+                    ui.add_space(((ui.available_width() - 2.0 * side) / 2.0).max(0.0));
                     let tip = crate::commands::key_tip(ui.ctx(), tl!("Zoom out ({key})"), crate::commands::ZOOM_OUT);
                     if icons::button(ui, "zoom-out", side, false, &tip).clicked() {
                         view.zoom_step(false);
@@ -634,14 +678,16 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 let id = egui::Id::unique("zoom-input");
                 let draft = id.with("draft");
                 let mut typed = ui.data(|d| d.get_temp::<String>(draft)).unwrap_or_else(|| format!("{:.0}%", view.zoom * 100.0));
+                let width = rail_field_width(ui.available_width());
+                let font = rail_field_font(ui, &typed, width);
                 let edit = egui::TextEdit::singleline(&mut typed)
                     .id(id)
                     .align(egui::Align2::CENTER_CENTER)
-                    .font(theme::medium(12.0))
+                    .font(font)
                     .text_color(t.text)
                     .frame(egui::Frame::NONE)
                     .margin(RAIL_FIELD_MARGIN);
-                let r = rail_field(ui, &t, edit).on_hover_text(tl!("Zoom — type a percentage and press Enter"));
+                let r = rail_field(ui, &t, width, edit).on_hover_text(tl!("Zoom — type a percentage and press Enter"));
                 ui.ctx().accesskit_node_builder(id, |node| node.set_label(tl!("Zoom")));
                 if r.gained_focus() {
                     let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
@@ -699,13 +745,15 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     state.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), end)));
                     state.store(ui.ctx(), page_input_id);
                 }
+                let width = rail_field_width(ui.available_width());
+                let font = rail_field_font(ui, &view.page_input, width);
                 let edit = egui::TextEdit::singleline(&mut view.page_input)
                     .id(page_input_id)
                     .align(egui::Align2::CENTER_CENTER)
-                    .font(theme::medium(12.0))
+                    .font(font)
                     .frame(egui::Frame::NONE)
                     .margin(RAIL_FIELD_MARGIN);
-                let r = rail_field(ui, &t, edit)
+                let r = rail_field(ui, &t, width, edit)
                     .on_hover_text(tl!("Current page — type a page number or label (such as iv) and press Enter"))
                     .accessible_name(tl!("Current page"));
                 if r.lost_focus() {
@@ -718,6 +766,7 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 }
             });
         });
+    ui.spacing_mut().scroll = scroll;
     match rail.request {
         Some(RailRequest::Open(panel)) => app.choose_right_panel(Some(panel)),
         Some(RailRequest::Close(_)) => app.choose_right_panel(None),
@@ -804,6 +853,27 @@ fn rail_view_menu(ui: &mut egui::Ui, view: &mut DocView) -> Option<&'static str>
 #[cfg(test)]
 mod page_position_tests {
     use super::page_position;
+
+    #[test]
+    fn rail_fields_leave_a_gap_to_the_rail_edges() {
+        // The rail's 45 pt column: a field plus its border and a gap each side.
+        let width = super::rail_field_width(45.0);
+        assert_eq!(width, 45.0 - 2.0 * (super::RAIL_FIELD_GAP + 1.0));
+        assert_eq!(super::rail_field_width(200.0), super::RAIL_FIELD_SIZE[0], "never wider than the usual field");
+        assert_eq!(super::rail_field_width(0.0), 16.0, "never collapses");
+        assert_eq!(super::rail_field_width(f32::NAN), super::RAIL_FIELD_SIZE[0]);
+    }
+
+    #[test]
+    fn long_rail_text_shrinks_to_fit_and_short_text_keeps_its_size() {
+        assert_eq!(super::rail_font_size(25.0, 33.0), super::RAIL_FONT);
+        let size = super::rail_font_size(40.0, 33.0);
+        assert!(size < super::RAIL_FONT && 40.0 * size / super::RAIL_FONT <= 33.0, "{size}");
+        assert_eq!(super::rail_font_size(1000.0, 33.0), super::RAIL_FONT_MIN, "never unreadably small");
+        for (natural, room) in [(f32::NAN, 33.0), (40.0, f32::INFINITY), (0.0, 33.0), (-5.0, 33.0)] {
+            assert_eq!(super::rail_font_size(natural, room), super::RAIL_FONT, "{natural} in {room}");
+        }
+    }
 
     #[test]
     fn position_shows_only_when_the_label_is_not_the_page_number() {

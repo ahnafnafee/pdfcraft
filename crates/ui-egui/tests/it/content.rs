@@ -1491,9 +1491,9 @@ fn typing_in_one_tab_never_reaches_another_tabs_added_text() {
     assert_eq!(h.state().views[1].content.draft.as_ref().map(|d| d.text.as_str()), Some("Reviewed"), "the other tab's typing stays out");
 }
 
-/// The rail's page and zoom fields are the same size, and each sits wholly inside the rail, so
-/// neither box is cut off at the edge (the page box lost its right side once the rail's contents
-/// changed width).
+/// The rail's page and zoom fields are the same size, and each sits wholly inside the rail with
+/// its border and a gap to spare, as do the zoom buttons, so nothing is cut off at the edge when
+/// a fractional display scale rounds it (the boxes lost their right side at 150%).
 #[test]
 fn rail_page_and_zoom_fields_match_and_fit_the_rail() {
     let mut h = harness();
@@ -1501,12 +1501,22 @@ fn rail_page_and_zoom_fields_match_and_fit_the_rail() {
     // The rail is 49 pt wide at the window's right edge (1400 pt wide), inside a 1 pt border.
     let (rail_left, rail_right) = (1400.0 - 49.0 + 1.0, 1400.0 - 1.0);
     let rail = h.get_by_label("Bookmarks").rect();
-    let (page, zoom) = (h.get_by_label("Current page").rect(), h.get_by_label("Zoom").rect());
-    assert_eq!((page.width(), page.height()), (zoom.width(), zoom.height()), "{page:?} vs {zoom:?}");
-    // The size `RAIL_FIELD_SIZE` sets: wide enough for "6400%", the largest zoom.
-    assert_eq!((page.width(), page.height()), (42.0, 22.0), "{page:?}");
-    for r in [page, zoom] {
-        assert!(r.left() >= rail_left && r.right() <= rail_right, "{r:?} is cut off by the rail ({rail_left}..{rail_right})");
-        assert!((r.center().x - rail.center().x).abs() < 1.0, "{r:?} is off the rail's centre ({rail:?})");
+    for zoom in ["100", "6400"] {
+        h.state_mut().set_option("zoom", zoom).unwrap();
+        h.run_steps(3);
+        let (page, field) = (h.get_by_label("Current page").rect(), h.get_by_label("Zoom").rect());
+        assert_eq!((page.width(), page.height()), (field.width(), field.height()), "{page:?} vs {field:?}");
+        assert!(page.width() <= 42.0 && page.height() == 22.0, "{page:?}");
+        let buttons = [h.get_by_label_contains("Zoom out (").rect(), h.get_by_label_contains("Zoom in (").rect()];
+        // Each field's 1 pt border, and the buttons, at least 2 pt inside the rail.
+        for r in [page.expand(1.0), field.expand(1.0), buttons[0], buttons[1]] {
+            assert!(
+                r.left() >= rail_left + 2.0 && r.right() <= rail_right - 2.0,
+                "{zoom}%: {r:?} touches the rail's edge ({rail_left}..{rail_right})"
+            );
+        }
+        for r in [page, field, buttons[0].union(buttons[1])] {
+            assert!((r.center().x - rail.center().x).abs() < 1.0, "{zoom}%: {r:?} is off the rail's centre ({rail:?})");
+        }
     }
 }
