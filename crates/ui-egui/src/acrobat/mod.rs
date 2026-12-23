@@ -6,11 +6,14 @@
 //! Layout order (egui Panel reservation, top-down):
 //!   tab_strip (chrome) -> menu_bar -> ribbon -> toolbar
 //!   nav_panes (left) | CentralPanel | status_bar (bottom)
+//! The right pane (`right_pane`, Comments / Properties / Tools) is
+//! drawn by `app.rs` after `show`, still before `CentralPanel`.
 
 mod ribbon;
 mod toolbar;
 mod nav_panes;
 mod status_bar;
+pub mod right_pane;
 
 use crate::PdfCraftApp;
 
