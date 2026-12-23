@@ -35,6 +35,12 @@ pub fn paint(ui: &egui::Ui, rect: Rect, name: &str, size: f32, tint: Color32) {
 
 /// Square icon button: transparent until hovered; `selected` gets the accent treatment.
 pub fn button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bool, tooltip: &str) -> Response {
+    button_sized(ui, name, Vec2::splat(box_size), (box_size * 0.5).round(), selected, tooltip)
+}
+
+/// An icon button `size` large with a `glyph` points square, for buttons that must match the
+/// glyph of larger ones beside them (the rail's narrow zoom pair).
+pub fn button_sized(ui: &mut egui::Ui, name: &str, size: Vec2, glyph: f32, selected: bool, tooltip: &str) -> Response {
     let t = Tokens::get(ui.ctx());
     // The shared button paints no fill of its own: the eased press wash below replaces it.
     let clear = |icon| ButtonVisuals { fill: Color32::TRANSPARENT, stroke: Stroke::NONE, icon };
@@ -50,7 +56,7 @@ pub fn button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bool, tool
     // The wash eases from the response, so reserve its place under the icon and focus ring.
     let wash = ui.painter().add(egui::Shape::Noop);
     let mut painted = None;
-    let resp = IconButton::new(label, Vec2::splat(box_size), &style).selected(selected).show(ui, |_, rect, tint| painted = Some((rect, tint)));
+    let resp = IconButton::new(label, size, &style).selected(selected).show(ui, |_, rect, tint| painted = Some((rect, tint)));
     if let Some((rect, tint)) = painted {
         let press = theme::Press::track(ui, &resp);
         let mut shapes = Vec::with_capacity(2);
@@ -68,8 +74,8 @@ pub fn button(ui: &mut egui::Ui, name: &str, box_size: f32, selected: bool, tool
         }
         ui.painter().set(wash, egui::Shape::Vec(shapes));
         // The glyph shrinks a little and drops a pixel while the pointer is down.
-        let size = (box_size * 0.5).round() * (1.0 - 0.08 * press.down);
-        paint(ui, rect.translate(press.offset()), name, size, tint);
+        let glyph = if glyph.is_finite() { glyph.max(0.0) } else { 0.0 } * (1.0 - 0.08 * press.down);
+        paint(ui, rect.translate(press.offset()), name, glyph, tint);
     }
     let resp = theme::hand(resp);
     if tooltip.is_empty() { resp } else { resp.on_hover_text(tooltip) }

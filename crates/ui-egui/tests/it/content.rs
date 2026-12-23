@@ -1518,7 +1518,8 @@ fn rail_page_and_zoom_fields_match_and_fit_the_rail() {
         // Full size: room for "6400%" without crowding, and zoom buttons as large as the field is tall.
         assert_eq!((page.width(), page.height()), (46.0, 24.0), "{page:?}");
         let buttons = [h.get_by_label_contains("Zoom out (").rect(), h.get_by_label_contains("Zoom in (").rect()];
-        assert!(buttons.iter().all(|b| b.width() == 24.0 && b.height() == 24.0), "{buttons:?}");
+        // As tall as every other rail button (so their glyphs match and line up), 24 pt wide to sit side by side.
+        assert!(buttons.iter().all(|b| b.width() == 24.0 && b.height() == 32.0), "{buttons:?}");
         // The zoom group stands apart from the page group above and the view buttons below.
         let fit = h.get_by_label("Toggle fit page / fit width").rect();
         let next = h.get_by_label("Next page").rect();

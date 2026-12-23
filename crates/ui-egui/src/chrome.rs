@@ -527,6 +527,9 @@ pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 /// The widest and the height of the rail's page and zoom fields, inside their 1 pt border.
 /// Every icon button on the rail, panel buttons and navigation alike, so they line up.
 const RAIL_BUTTON: f32 = 32.0;
+/// The glyph in every rail button: the panel buttons' (craft-ui insets them 8 pt) and
+/// `icons::button`'s half of [`RAIL_BUTTON`], also given to the narrow zoom pair.
+const RAIL_GLYPH: f32 = RAIL_BUTTON / 2.0;
 const RAIL_FIELD_SIZE: [f32; 2] = [46.0, 24.0];
 /// Padding inside the rail's page and zoom fields.
 const RAIL_FIELD_MARGIN: egui::Vec2 = egui::vec2(1.0, 4.0);
@@ -539,7 +542,7 @@ const RAIL_WIDTH: f32 = 59.0;
 /// The zoom out and in buttons, side by side under the zoom field.
 const RAIL_ZOOM_BUTTON: f32 = 24.0;
 /// Space between the rail's controls, and between its groups (pages, zoom, view).
-const RAIL_SPACING: f32 = 3.0;
+const RAIL_SPACING: f32 = 4.0;
 const RAIL_GROUP_GAP: f32 = 8.0;
 /// The rail fields' font size, and the smallest it shrinks to for a long zoom such as "6400%".
 const RAIL_FONT: f32 = 12.0;
@@ -672,18 +675,20 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     view.goto = Some((view.current, 0.0));
                 }
                 ui.add_space(RAIL_GROUP_GAP);
-                // Out and in side by side right under the zoom field, so they are found with it.
-                ui.horizontal(|ui| {
+                // Out and in side by side right under the zoom field, so they are found with it. The
+                // row is reserved at full button height: `horizontal` would reserve a default row
+                // and, in this bottom-up column, let the buttons spill over the group below.
+                ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), RAIL_BUTTON), Layout::left_to_right(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
                     // Two buttons across the rail, clear of its edges like the fields.
                     let side = ((ui.available_width() - 2.0 * RAIL_FIELD_GAP) / 2.0).floor().clamp(12.0, RAIL_ZOOM_BUTTON);
                     ui.add_space(((ui.available_width() - 2.0 * side) / 2.0).max(0.0));
                     let tip = crate::commands::key_tip(ui.ctx(), tl!("Zoom out ({key})"), crate::commands::ZOOM_OUT);
-                    if icons::button(ui, "zoom-out", side, false, &tip).clicked() {
+                    if icons::button_sized(ui, "zoom-out", egui::vec2(side, RAIL_BUTTON), RAIL_GLYPH, false, &tip).clicked() {
                         view.zoom_step(false);
                     }
                     let tip = crate::commands::key_tip(ui.ctx(), tl!("Zoom in ({key})"), crate::commands::ZOOM_IN);
-                    if icons::button(ui, "zoom-in", side, false, &tip).clicked() {
+                    if icons::button_sized(ui, "zoom-in", egui::vec2(side, RAIL_BUTTON), RAIL_GLYPH, false, &tip).clicked() {
                         view.zoom_step(true);
                     }
                 });
