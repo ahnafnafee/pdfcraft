@@ -1295,6 +1295,7 @@ fn rail_page_display_menu_rows_line_up() {
     };
     for ((label, marked), r) in rows.iter().zip(&rects) {
         assert_eq!((r.left(), r.width(), r.height()), (rects[0].left(), rects[0].width(), rects[0].height()), "{label}: {r:?}");
+        assert!(r.width() <= 320.0, "{label}: the menu is as wide as its longest row, not the popup's room: {r:?}");
         // The mark column is 8..24 pt from the row's left, the label starts at 32.
         assert_eq!(ink(*r, 25.0, 31.0), 0, "{label}: nothing between the mark and the label");
         assert!(ink(*r, 32.0, 42.0) > 0, "{label}: its label starts at 32 pt");

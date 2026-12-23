@@ -904,6 +904,25 @@ fn page_display_menu(ui: &mut egui::Ui, view: &DocView) -> Option<&'static str> 
 /// apply at once; the command a click asks for is returned for the caller to run.
 fn rail_view_menu(ui: &mut egui::Ui, view: &mut DocView) -> Option<&'static str> {
     ui.spacing_mut().item_spacing.y = 0.0;
+    // As wide as the longest row, so the rows don't stretch to whatever the popup offers.
+    let labels = [
+        "Fit to width scrolling",
+        "Fit one full page",
+        "Actual size",
+        "Zoom to page level",
+        "Fit visible",
+        "Continuous scrolling",
+        "Show gaps between pages",
+        "Show cover page in two-page view",
+        "Read mode",
+        "Full screen mode",
+    ];
+    let font = theme::regular(13.0);
+    let longest =
+        labels.into_iter().chain(PageLayout::ORDER.iter().map(|l| l.label())).map(|l| widgets::text_width(ui, tl!(l), &font)).fold(0.0, f32::max);
+    let width = (MENU_PAD + MENU_MARK + MENU_PAD + longest + 2.0 * MENU_PAD).clamp(200.0, 420.0);
+    ui.set_min_width(width);
+    ui.set_max_width(width);
     let mut picked = None;
     for (id, label) in [("view.fit_width_scrolling", "Fit to width scrolling"), ("view.fit_one_page", "Fit one full page")] {
         if menu_row(ui, Mark::None, tl!(label), true).clicked() {
