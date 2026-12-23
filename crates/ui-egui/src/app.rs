@@ -670,6 +670,11 @@ impl eframe::App for PdfCraftApp {
         }
         chrome::tab_strip(self, ui);
         acrobat::show(self, ui);
+        // Acrobat Right Pane (Comments / Properties / Tools): Panel::right,
+        // default 340 px, before CentralPanel. It reserves its column after
+        // `acrobat::show`'s left nav pane and bottom status bar, so neither
+        // overlaps it.
+        acrobat::right_pane::show(self, ui);
         // Whichever way another tab came to the front, it shows instead of the expanded view.
         if self.all_tools_full && self.all_tools_tab != self.shown_tab() {
             self.all_tools_full = false;
