@@ -1501,6 +1501,15 @@ fn rail_page_and_zoom_fields_match_and_fit_the_rail() {
     // The rail is 59 pt wide at the window's right edge (1400 pt wide), inside a 1 pt border.
     let (rail_left, rail_right) = (1400.0 - 59.0 + 1.0, 1400.0 - 1.0);
     let rail = h.get_by_label("Bookmarks").rect();
+    // Every icon button on the rail is one size, panel buttons and navigation alike.
+    for label in ["Comments", "Bookmarks", "Tags", "Next page", "Previous page", "Toggle fit page / fit width", "Page display: Single page"] {
+        let r = h.get_by_label(label).rect();
+        assert_eq!((r.width(), r.height()), (32.0, 32.0), "{label}: {r:?}");
+    }
+    for label in ["Next view (", "Previous view ("] {
+        let r = h.get_by_label_contains(label).rect();
+        assert_eq!((r.width(), r.height()), (32.0, 32.0), "{label}: {r:?}");
+    }
     for zoom in ["100", "6400"] {
         h.state_mut().set_option("zoom", zoom).unwrap();
         h.run_steps(3);

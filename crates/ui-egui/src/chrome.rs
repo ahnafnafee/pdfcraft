@@ -525,6 +525,8 @@ pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 }
 
 /// The widest and the height of the rail's page and zoom fields, inside their 1 pt border.
+/// Every icon button on the rail, panel buttons and navigation alike, so they line up.
+const RAIL_BUTTON: f32 = 32.0;
 const RAIL_FIELD_SIZE: [f32; 2] = [46.0, 24.0];
 /// Padding inside the rail's page and zoom fields.
 const RAIL_FIELD_MARGIN: egui::Vec2 = egui::vec2(1.0, 4.0);
@@ -636,6 +638,7 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let scroll = ui.spacing().scroll;
     ui.spacing_mut().scroll = rail_scroll_style();
     let rail = Rail::new(egui::Id::unique("rail"))
+        .button_size(RAIL_BUTTON)
         .edge(app.side_panels.rail_edge())
         .width(RAIL_WIDTH)
         .frame(egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin::symmetric(1, 8)).stroke(Stroke::new(1.0, t.divider)))
@@ -646,12 +649,12 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 ui.spacing_mut().item_spacing.y = RAIL_SPACING;
                 let right = app.side_panels.rail_on_right();
                 let dock_tip = if right { tl!("Dock navigation rail on Left") } else { tl!("Dock navigation rail on Right") };
-                if icons::button(ui, if right { "panel-left" } else { "panel-right" }, 32.0, false, dock_tip).clicked() {
+                if icons::button(ui, if right { "panel-left" } else { "panel-right" }, RAIL_BUTTON, false, dock_tip).clicked() {
                     app.side_panels.rail_side = if right { crate::side_panels::ToolsSide::Left } else { crate::side_panels::ToolsSide::Right };
                 }
                 // Between rotate and zoom, as in Acrobat. Its command runs once `view` is free.
                 let tip = crate::i18n::fmt(tl!("Page display: {layout}"), &[("layout", tl!(view.layout.label()))]);
-                let resp = icons::button(ui, view.layout.icon(), 32.0, false, &tip);
+                let resp = icons::button(ui, view.layout.icon(), RAIL_BUTTON, false, &tip);
                 page_display = egui::Popup::menu(&resp)
                     .show(|ui| {
                         ui.set_min_width(220.0);
@@ -659,12 +662,12 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     })
                     .and_then(|r| r.inner);
                 let tip = crate::commands::key_tip(ui.ctx(), tl!("Rotate view clockwise ({key})"), crate::commands::ROTATE_CW);
-                if icons::button(ui, "rotate-cw", 32.0, false, &tip).clicked() {
+                if icons::button(ui, "rotate-cw", RAIL_BUTTON, false, &tip).clicked() {
                     view.rotate_view(true);
                 }
                 // Not `columns-2` while fitting the page: that is the two-page view's icon.
                 let fit_icon = if view.fit == Fit::Width { "maximize" } else { "maximize-2" };
-                if icons::button(ui, fit_icon, 32.0, false, tl!("Toggle fit page / fit width")).clicked() {
+                if icons::button(ui, fit_icon, RAIL_BUTTON, false, tl!("Toggle fit page / fit width")).clicked() {
                     view.fit = if view.fit == Fit::Width { Fit::Page } else { Fit::Width };
                     view.goto = Some((view.current, 0.0));
                 }
@@ -716,10 +719,10 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     }
                 }
                 ui.add_space(RAIL_GROUP_GAP);
-                if icons::button(ui, "chevron-down", 30.0, false, tl!("Next page")).clicked() {
+                if icons::button(ui, "chevron-down", RAIL_BUTTON, false, tl!("Next page")).clicked() {
                     view.step_page(true);
                 }
-                if icons::button(ui, "chevron-up", 30.0, false, tl!("Previous page")).clicked() {
+                if icons::button(ui, "chevron-up", RAIL_BUTTON, false, tl!("Previous page")).clicked() {
                     view.step_page(false);
                 }
                 // History is distinct from stepping to the adjacent page, and belongs to this tab.
@@ -728,7 +731,7 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     (false, "chevron-left", tl!("Previous view"), crate::commands::PREV_VIEW, !view.back.is_empty()),
                 ] {
                     let tip = format!("{label} ({})", crate::commands::shortcut_label(ui.ctx(), shortcut));
-                    if ui.add_enabled_ui(enabled, |ui| icons::button(ui, icon, 30.0, false, &tip)).inner.clicked() {
+                    if ui.add_enabled_ui(enabled, |ui| icons::button(ui, icon, RAIL_BUTTON, false, &tip)).inner.clicked() {
                         view.view_history(forward);
                     }
                 }
