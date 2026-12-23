@@ -35,6 +35,10 @@ fn rgb_triple(v: &serde_json::Value) -> Option<[f64; 3]> {
     Some(out)
 }
 
+/// Revision of the view-default settings: 2 made "Always use my default zoom and page layout" on
+/// by default, so every document opens single page, continuous, unless Preferences say otherwise.
+const VIEW_DEFAULTS_REV: u64 = 2;
+
 impl PdfCraftApp {
     pub fn set_theme_preference(&mut self, preference: ThemePreference) {
         self.theme_preference = preference;
@@ -95,6 +99,7 @@ impl PdfCraftApp {
             "default_layout": canvas::display_token(self.view_defaults.layout, self.view_defaults.continuous),
             "default_zoom": self.view_defaults.zoom_name(),
             "always_default_view": self.always_default_view,
+            "view_defaults_rev": VIEW_DEFAULTS_REV,
             "highlight_fields": self.view_defaults.highlight_fields,
             "units": self.units,
             "language": self.language,
@@ -265,7 +270,11 @@ impl PdfCraftApp {
         if let Ok(units) = serde_json::from_value::<units::Unit>(v["units"].clone()) {
             self.units = units;
         }
-        if let Some(on) = v["always_default_view"].as_bool() {
+        // Settings saved before revision 2 stored the old default (off) whether or not anyone
+        // chose it, so only a file from revision 2 on keeps its choice.
+        if v["view_defaults_rev"].as_u64().is_some_and(|rev| rev >= VIEW_DEFAULTS_REV)
+            && let Some(on) = v["always_default_view"].as_bool()
+        {
             self.always_default_view = on;
         }
         if let Some(paper) = v

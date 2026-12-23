@@ -1112,7 +1112,8 @@ fn default_zoom_is_used_for_new_documents() {
     h.state_mut().set_option("default-zoom", "150%").unwrap();
     h.state_mut().open_bytes("other.pdf", None, PAGES.to_vec()).expect("opens");
     assert_eq!(fit_zoom(h.state(), 2), (Fit::None, 1.5));
-    // A PDF that asks for a zoom gets it.
+    // A PDF that asks for a zoom gets it, with "Always use my default…" off.
+    h.state_mut().always_default_view = false;
     let asks = String::from_utf8_lossy(PAGES).replace("/Pages 2 0 R >>", "/Pages 2 0 R /OpenAction [3 0 R /Fit] >>");
     h.state_mut().open_bytes("asks.pdf", None, asks.into_bytes()).expect("opens");
     assert_eq!(h.state().views[3].fit, Fit::Page);
@@ -1174,8 +1175,9 @@ fn always_use_my_default_zoom_and_page_layout_ignores_what_the_pdf_asks_for() {
         let v = &app.views[0];
         (v.fit, v.layout, v.continuous, v.current)
     };
-    // Off by default: the document's view wins.
-    assert_eq!(open(None), (Fit::Page, PageLayout::TwoUp, false, 1));
+    // On by default: single page, continuous, whatever the document asks for.
+    assert_eq!(open(None), (Fit::Width, PageLayout::Single, true, 1));
+    // Off: the document's view wins.
     assert_eq!(open(Some("off")), (Fit::Page, PageLayout::TwoUp, false, 1));
     // On: Default zoom and Default page display; the page it opens at is still the document's.
     assert_eq!(open(Some("on")), (Fit::Width, PageLayout::Single, true, 1));
@@ -1185,20 +1187,20 @@ fn always_use_my_default_zoom_and_page_layout_ignores_what_the_pdf_asks_for() {
 #[test]
 fn always_use_my_default_zoom_and_page_layout_survives_a_restart() {
     let mut app = PdfCraftApp::new();
-    assert!(!app.always_default_view, "off by default");
-    app.always_default_view = true;
+    assert!(app.always_default_view, "on by default: every document opens single page, continuous");
+    app.always_default_view = false;
     let mut restarted = PdfCraftApp::new();
     restarted.restore(&app.persist());
-    assert!(restarted.always_default_view, "the choice is kept");
-    restarted.restore(r#"{"always_default_view":"bogus"}"#);
-    assert!(restarted.always_default_view, "garbage leaves it alone");
+    assert!(!restarted.always_default_view, "the choice is kept");
+    restarted.restore(r#"{"always_default_view":"bogus","view_defaults_rev":2}"#);
+    assert!(!restarted.always_default_view, "garbage leaves it alone");
     let mut legacy = PdfCraftApp::new();
-    legacy.restore("{}");
-    assert!(!legacy.always_default_view, "a legacy file without the key keeps it off");
+    legacy.restore(r#"{"always_default_view":false}"#);
+    assert!(legacy.always_default_view, "a file from before the new default takes it");
 }
 
 #[test]
-fn preferences_turn_on_always_use_my_default_zoom_and_page_layout() {
+fn preferences_turn_off_always_use_my_default_zoom_and_page_layout() {
     use egui_kittest::kittest::Queryable;
     let mut h = harness(&[]);
     assert!(h.state_mut().execute("app.preferences"));
@@ -1207,7 +1209,7 @@ fn preferences_turn_on_always_use_my_default_zoom_and_page_layout() {
     h.run_steps(4);
     h.get_by_label("Always use my default zoom and page layout").click();
     h.run_steps(2);
-    assert!(h.state().always_default_view);
+    assert!(!h.state().always_default_view);
 }
 
 #[test]
@@ -1254,6 +1256,53 @@ fn rail_page_display_menu_offers_acrobats_view_choices() {
     assert_eq!(shown(&h), (PageLayout::Single, true, Fit::Width), "single page, scrolling continuously");
 }
 
+/// The rail's view menu lines up: commands, layout choices and options are rows of one width,
+/// left edge and height, with a leading column for the radio dot or check mark and every label
+/// starting just after it (they were plain buttons, radio buttons and checkboxes, each label
+/// indented differently). Checked on the pixels: nothing in the gap before the labels, ink right
+/// after it, and nothing in a command's empty mark column.
+#[test]
+fn rail_page_display_menu_rows_line_up() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = harness(&[]);
+    h.run_steps(4);
+    h.get_by_label_contains("Page display:").click();
+    h.run_steps(3);
+    let rows = [
+        ("Fit to width scrolling", false),
+        ("Fit visible", false),
+        ("Single page", true),
+        ("Two-page view", true),
+        ("Continuous scrolling", true),
+        ("Full screen mode", false),
+    ];
+    let rects: Vec<egui::Rect> = rows.iter().map(|(label, _)| h.get_by_label(label).rect()).collect();
+    let ppp = h.ctx.pixels_per_point();
+    let shot = h.render().expect("renders the menu");
+    // Pixels in the row's band that differ from its background (sampled at its right end).
+    let ink = |r: egui::Rect, from: f32, to: f32| {
+        let y = r.center().y;
+        let bg = *shot.get_pixel(((r.right() - 3.0) * ppp) as u32, (y * ppp) as u32);
+        let (x0, x1) = (((r.left() + from) * ppp) as u32, ((r.left() + to) * ppp) as u32);
+        let (y0, y1) = (((y - 6.0) * ppp) as u32, ((y + 6.0) * ppp) as u32);
+        (y0..y1)
+            .flat_map(|py| (x0..x1).map(move |px| (px, py)))
+            .filter(|(px, py)| {
+                let p = shot.get_pixel(*px, *py);
+                p.0[..3].iter().zip(&bg.0[..3]).map(|(a, b)| (i32::from(*a) - i32::from(*b)).abs()).sum::<i32>() > 120
+            })
+            .count()
+    };
+    for ((label, marked), r) in rows.iter().zip(&rects) {
+        assert_eq!((r.left(), r.width(), r.height()), (rects[0].left(), rects[0].width(), rects[0].height()), "{label}: {r:?}");
+        // The mark column is 8..24 pt from the row's left, the label starts at 32.
+        assert_eq!(ink(*r, 25.0, 31.0), 0, "{label}: nothing between the mark and the label");
+        assert!(ink(*r, 32.0, 42.0) > 0, "{label}: its label starts at 32 pt");
+        if !marked {
+            assert_eq!(ink(*r, 1.0, 24.0), 0, "{label}: a command leaves the mark column empty");
+        }
+    }
+}
 #[test]
 fn rail_page_display_button_switches_layouts() {
     use egui_kittest::kittest::Queryable;
@@ -2385,7 +2434,7 @@ fn full_screen_shows_one_fitted_page_and_clicks_turn_it() {
 #[test]
 fn full_screen_survives_a_reload_and_keeps_a_new_documents_own_view() {
     use pdfcraft_ui_egui::canvas::{Fit, PageLayout};
-    let mut h = harness(&[("layout", "continuous"), ("zoom", "50")]);
+    let mut h = harness(&[("layout", "continuous"), ("zoom", "50"), ("always-default-view", "off")]);
     h.run_steps(4);
     h.key_press_modifiers(Modifiers::COMMAND, Key::L);
     h.run_steps(6);

@@ -801,33 +801,101 @@ fn page_position(current: usize, count: usize, label: &str) -> String {
     if label.is_empty() || label == number || current >= count { count.to_string() } else { format!("{number}/{count}") }
 }
 
-/// The rail's Page display menu: the layouts and the cover page (also View ▸ Page display).
-/// Returns the command a click asks for, for the caller to run.
-fn page_display_menu(ui: &mut egui::Ui, view: &DocView) -> Option<&'static str> {
+/// What a [`menu_row`] shows in its leading column.
+#[derive(Clone, Copy, PartialEq)]
+enum Mark {
+    /// A command: the column stays empty, so its label lines up with the choices.
+    None,
+    /// One of a set of choices, chosen or not.
+    Radio(bool),
+    /// An option, on or off.
+    Check(bool),
+}
+
+/// Height of a row in the rail's view menu, and the width of its leading column.
+const MENU_ROW: f32 = 26.0;
+const MENU_MARK: f32 = 16.0;
+/// Padding before the mark and between the mark and the label.
+const MENU_PAD: f32 = 8.0;
+
+/// One row of the rail's view menu: the full width, a leading column for a radio dot or a check
+/// mark (empty for commands), and every label starting at the same x, so commands, choices and
+/// options line up.
+fn menu_row(ui: &mut egui::Ui, mark: Mark, label: &str, enabled: bool) -> egui::Response {
     let t = Tokens::get(ui.ctx());
-    ui.label(egui::RichText::new(tl!("Page display")).color(t.text_faint).small());
+    let font = theme::regular(13.0);
+    let color = if enabled { t.text } else { t.text_faint };
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), font, color);
+    let natural = 2.0 * MENU_PAD + MENU_MARK + MENU_PAD + galley.size().x;
+    let width = ui.available_width().max(natural);
+    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, MENU_ROW), sense);
+    resp.widget_info(|| match mark {
+        Mark::None => egui::WidgetInfo::labeled(egui::Role::Button, enabled, label),
+        Mark::Radio(on) => egui::WidgetInfo::selected(egui::Role::RadioButton, enabled, on, label),
+        Mark::Check(on) => egui::WidgetInfo::selected(egui::Role::CheckBox, enabled, on, label),
+    });
+    if enabled && resp.hovered() {
+        ui.painter().rect_filled(rect, CornerRadius::same(4), t.hover);
+    }
+    let mark_rect = Rect::from_center_size(egui::pos2(rect.left() + MENU_PAD + MENU_MARK / 2.0, rect.center().y), vec2(MENU_MARK, MENU_MARK));
+    let edge = if enabled { t.text_muted } else { t.text_faint };
+    match mark {
+        Mark::None => {}
+        Mark::Radio(on) => {
+            let c = mark_rect.center();
+            ui.painter().circle_stroke(c, 6.5, Stroke::new(1.0, edge));
+            if on {
+                ui.painter().circle_filled(c, 3.5, color);
+            }
+        }
+        Mark::Check(on) => {
+            let r = Rect::from_center_size(mark_rect.center(), vec2(13.0, 13.0));
+            ui.painter().rect_stroke(r, CornerRadius::same(3), Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+            if on {
+                icons::paint(ui, r, "check", 11.0, color);
+            }
+        }
+    }
+    ui.painter().galley(egui::pos2(mark_rect.right() + MENU_PAD, rect.center().y - galley.size().y / 2.0), galley, color);
+    if enabled { theme::hand(resp) } else { resp }
+}
+
+/// A faint heading over a group of [`menu_row`]s, starting where their labels start.
+fn menu_heading(ui: &mut egui::Ui, text: &str) {
+    let t = Tokens::get(ui.ctx());
+    let galley = ui.painter().layout_no_wrap(text.to_owned(), theme::medium(11.0), t.text_faint);
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width().max(galley.size().x), 20.0), Sense::hover());
+    ui.painter().galley(egui::pos2(rect.left() + MENU_PAD + MENU_MARK + MENU_PAD, rect.bottom() - galley.size().y - 2.0), galley, t.text_faint);
+}
+
+/// A divider between groups of [`menu_row`]s, with the same room above and below.
+fn menu_divider(ui: &mut egui::Ui) {
+    let t = Tokens::get(ui.ctx());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 9.0), Sense::hover());
+    ui.painter().hline(rect.x_range().shrink(4.0), rect.center().y, Stroke::new(1.0, t.divider));
+}
+
+/// The Page display group: the layouts, then continuous scrolling, page gaps and the cover page
+/// as options over the layout (#752). Returns the command a click asks for, for the caller to run.
+fn page_display_menu(ui: &mut egui::Ui, view: &DocView) -> Option<&'static str> {
     let mut picked = None;
+    menu_heading(ui, tl!("Page display"));
     for l in PageLayout::ORDER {
-        if ui.add(widgets::radio(view.layout == l, tl!(l.label()))).clicked() {
+        if menu_row(ui, Mark::Radio(view.layout == l), tl!(l.label()), true).clicked() {
             picked = Some(l.command());
         }
     }
-    ui.separator();
-    // Continuous scrolling is an independent checkbox over the base layout, as in Acrobat (#752).
-    let mut continuous = view.continuous();
-    if ui.add(widgets::checkbox(&mut continuous, tl!("Continuous scrolling"))).changed() {
-        picked = Some("view.continuous");
-    }
-    let mut gaps = view.show_page_gaps;
-    if ui.add(widgets::checkbox(&mut gaps, tl!("Show gaps between pages"))).changed() {
-        picked = Some("view.page_gaps");
-    }
-    let mut cover = view.cover;
-    if ui.add_enabled(view.cover_applies(), widgets::checkbox(&mut cover, tl!("Show cover page in two-page view"))).changed() {
-        picked = Some("view.layout.cover");
-    }
-    if picked.is_some() {
-        ui.close();
+    menu_divider(ui);
+    let options = [
+        (view.continuous(), tl!("Continuous scrolling"), "view.continuous", true),
+        (view.show_page_gaps, tl!("Show gaps between pages"), "view.page_gaps", true),
+        (view.cover, tl!("Show cover page in two-page view"), "view.layout.cover", view.cover_applies()),
+    ];
+    for (on, label, id, enabled) in options {
+        if menu_row(ui, Mark::Check(on), label, enabled).clicked() {
+            picked = Some(id);
+        }
     }
     picked
 }
@@ -835,29 +903,30 @@ fn page_display_menu(ui: &mut egui::Ui, view: &DocView) -> Option<&'static str> 
 /// The rail's Page display menu: Acrobat's view choices around the page display. Zoom changes
 /// apply at once; the command a click asks for is returned for the caller to run.
 fn rail_view_menu(ui: &mut egui::Ui, view: &mut DocView) -> Option<&'static str> {
+    ui.spacing_mut().item_spacing.y = 0.0;
     let mut picked = None;
     for (id, label) in [("view.fit_width_scrolling", "Fit to width scrolling"), ("view.fit_one_page", "Fit one full page")] {
-        if ui.button(tl!(label)).clicked() {
+        if menu_row(ui, Mark::None, tl!(label), true).clicked() {
             picked = Some(id);
         }
     }
-    ui.separator();
-    if ui.button(tl!("Actual size")).clicked() {
+    menu_divider(ui);
+    if menu_row(ui, Mark::None, tl!("Actual size"), true).clicked() {
         view.set_zoom(1.0);
         ui.close();
     }
-    if ui.button(tl!("Zoom to page level")).clicked() {
+    if menu_row(ui, Mark::None, tl!("Zoom to page level"), true).clicked() {
         view.set_fit(Fit::Page);
         ui.close();
     }
-    if ui.button(tl!("Fit visible")).clicked() {
+    if menu_row(ui, Mark::None, tl!("Fit visible"), true).clicked() {
         picked = Some("view.fit_visible");
     }
-    ui.separator();
+    menu_divider(ui);
     picked = page_display_menu(ui, view).or(picked);
-    ui.separator();
+    menu_divider(ui);
     for (id, label) in [("view.read_mode", "Read mode"), ("view.full_screen", "Full screen mode")] {
-        if ui.button(tl!(label)).clicked() {
+        if menu_row(ui, Mark::None, tl!(label), true).clicked() {
             picked = Some(id);
         }
     }

@@ -616,6 +616,7 @@ fn a_late_startup_url_preserves_the_current_edit_workspace_and_save_target() {
     let late = s.save_bytes(id).unwrap().as_ref().clone();
 
     let mut h = harness(&[3]);
+    h.state_mut().always_default_view = false;
     let active = h.state().active_ids().unwrap().1;
     h.state_mut().apply_edit(Edit::DeletePages { pages: vec![1] });
     h.state_mut().mode = Mode::Edit;

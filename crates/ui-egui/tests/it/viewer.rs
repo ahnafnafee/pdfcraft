@@ -927,6 +927,7 @@ fn initial_view_is_edited_and_honoured_on_open() {
     let bytes = s.session.save_bytes(id).unwrap();
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
+    app.always_default_view = false;
     app.open_bytes("again.pdf", None, bytes.to_vec()).unwrap();
     let view = &app.views[0];
     assert_eq!((view.current, view.cover, app.right), (1, true, Some(pdfcraft_ui_egui::RightPanel::Bookmarks)));

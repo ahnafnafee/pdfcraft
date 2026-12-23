@@ -40,6 +40,8 @@ fn harness(catalog: &str) -> Harness<'static, PdfCraftApp> {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
         app.set_option("left", "closed").unwrap();
+        // What the PDF asks for: honoured only with "Always use my default…" off.
+        app.always_default_view = false;
         app.open_bytes("open.pdf", None, bytes).expect("opens");
         app
     });
