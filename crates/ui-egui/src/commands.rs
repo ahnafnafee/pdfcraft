@@ -816,6 +816,12 @@ impl PdfCraftApp {
             if typing && !spec.in_text && !page_box {
                 continue;
             }
+            // A plain letter (Acrobat's single-key tools) needs exactly no modifiers, since
+            // `consume_shortcut` ignores Shift, and never fires behind a dialog, the palette or a
+            // focused form field, like V and H in `tool_keys`.
+            if bare_letter(s) && !self.letter_keys_free(ctx) {
+                continue;
+            }
             let Some(key) = Key::from_name(s.key) else { continue };
             let mut m = Modifiers::NONE;
             if s.command {
@@ -831,6 +837,13 @@ impl PdfCraftApp {
                 self.dispatch_command(ctx, spec.id);
             }
         }
+    }
+
+    /// Whether a plain-letter shortcut may fire now: no modifier held, and no dialog, palette,
+    /// text field or form field taking the keyboard (the same test as `tool_keys`).
+    fn letter_keys_free(&self, ctx: &egui::Context) -> bool {
+        let form_focus = self.active.and_then(|i| self.views.get(i)).is_some_and(|v| v.forms.focus.is_some());
+        self.dialog.is_none() && !self.palette_open && !form_focus && !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.modifiers.is_none())
     }
 
     /// Run a registry command from its shortcut or a menu, which share this path.
@@ -855,6 +868,11 @@ impl PdfCraftApp {
 
 /// The tab after `current` of `count` (before it when `forward` is false), wrapping around. From
 /// no tab, forward is the first and back the last. `None` when there are no tabs.
+/// A shortcut that is one letter with no modifier.
+fn bare_letter(s: Shortcut) -> bool {
+    !s.command && !s.shift && !s.mac_ctrl && s.key.len() == 1 && s.key.bytes().all(|b| b.is_ascii_alphabetic())
+}
+
 fn tab_after(current: Option<usize>, count: usize, forward: bool) -> Option<usize> {
     let last = count.checked_sub(1)?;
     Some(match (current.filter(|&i| i <= last), forward) {
@@ -904,6 +922,15 @@ mod tests {
 
     /// Next and previous tab step one place and wrap around at either end; from no tab they go
     /// to the first or the last (#1542).
+    #[test]
+    fn only_unmodified_single_letters_are_bare() {
+        let bare = |key| Shortcut { command: false, shift: false, mac_ctrl: false, key };
+        assert!(super::bare_letter(bare("C")));
+        for not in [bare("F4"), bare(""), bare("1"), Shortcut::cmd("C"), Shortcut { shift: true, ..bare("C") }] {
+            assert!(!super::bare_letter(not), "{not:?}");
+        }
+    }
+
     #[test]
     fn tab_steps_wrap_around_and_start_from_either_end() {
         assert_eq!(tab_after(Some(0), 3, true), Some(1));

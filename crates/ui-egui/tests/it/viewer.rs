@@ -1565,9 +1565,9 @@ fn toolbar_tool_shortcuts_switch_tools_and_respect_focus_and_modals() {
     h.state_mut().views[0].find = None;
     h.run_steps(2);
     // While a modal dialog is open, tool shortcuts must not fire.
-    assert!(h.execute("app.preferences"));
+    assert!(h.state_mut().execute("app.preferences"));
     h.run_steps(3);
-    assert_eq!(h.query_all_by_role_and_label(egui::accesskit::Role::Label, "Appearance").count(), 1, "Preferences modal is open");
+    assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::Preferences), "Preferences modal is open");
     for (key, _) in bindings {
         assert_eq!(press(&mut h, key), QuickTool::Select, "{key:?} with modal open");
     }
