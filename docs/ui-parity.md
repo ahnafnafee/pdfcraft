@@ -7,7 +7,7 @@ How PdfCraft's tools, panels, shortcuts and feel compare with Acrobat Pro's curr
 observed clean-room (`plan/acrobat/02-ui-ux.md`, local-only; `AGENTS.md` §2); nothing from Adobe's
 interface is copied. Gaps ranked in [gaps.md](gaps.md).
 
-**UI/UX fidelity ≈ 55% ready** (estimated), **30–60 h** additional to the features total.
+**UI/UX fidelity ≈ 58% ready** (estimated), **30–60 h** additional to the features total.
 
 ## Measured
 
@@ -42,7 +42,7 @@ No dump of Acrobat's menu tree has been diffed against the registry yet (gap 24)
 | Behaviour | Acrobat | PdfCraft | Status / evidence |
 |---|---|---|---|
 | Zoom: wheel, pinch, keys, marquee, fit page/width/height/visible | yes | yes | shipped |
-| Fixed zoom percentages match Acrobat's physical size | yes | differ (#739, documented in #736) | gap |
+| Fixed zoom percentages match Acrobat's physical size | yes, Page Display resolution | Preferences ▸ Documents and view ▸ Screen resolution: Standard (96 ppi) or a custom device resolution, typed or measured with a ruler (Calibrate…); every fixed percentage scales from it (#739, PR #2263) | shipped; no "Use System Setting" (no safe OS source) |
 | Dynamic zoom, loupe, pan-and-zoom window | yes | no | planned |
 | Hand tool, middle-button pan, autoscroll | yes | hand tool; Linux autoscroll | partial |
 | Text selection, column select | yes, Alt-drag columns | reading-order selection; Alt/Option-drag or Edit ▸ Column select (#740) | shipped |
@@ -55,7 +55,7 @@ No dump of Acrobat's menu tree has been diffed against the registry yet (gap 24)
 | Measuring snap to paths, endpoints, midpoints, intersections | yes | yes | shipped |
 | Nudge selected objects with arrow keys (Shift for larger steps) | yes | yes in Edit text: a point, Shift ten points, for selected objects, images and an open paragraph's box (#1520); and in Prepare a form, for the selected field (#2608); a selected comment: a screen pixel, ⌘/Ctrl or Shift ten | shipped |
 | Single-key tool accelerators (H, V, Z, …) | yes, opt-in | no | planned |
-| Context menus on pages, thumbnails, comments, fields | yes | thumbnails, comments, fields | partial |
+| Context menus on pages, thumbnails, comments, fields | yes | pages (tool bar, copy, paste, add comment, bookmark, snapshot, edit, add text/image, delete page, export, find, rotate view, properties), thumbnails, comments, fields, links, images | shipped |
 | Comment pop-ups as movable windows, connector lines | yes | inline in the panel | planned |
 | Disabled commands explain why | no | yes | ahead |
 
@@ -63,7 +63,7 @@ No dump of Acrobat's menu tree has been diffed against the registry yet (gap 24)
 
 | Item | Acrobat | PdfCraft | Status |
 |---|---|---|---|
-| Platform shortcuts for registered commands | yes | yes; ⌘ on macOS, Ctrl elsewhere (#695) | shipped; find bar still shows ⌘ on Windows (#746) |
+| Platform shortcuts for registered commands | yes | yes; ⌘ on macOS, Ctrl elsewhere (#695) | shipped (find bar shortcut fixed, #746) |
 | Keyboard shortcuts reference | yes | yes | shipped |
 | Full keyboard operation of the app | yes | no | planned (`a11y.keyboard-only`, P0) |
 | Shift-⌘-G finds previous | yes | yes (#810 fixed) | shipped |
@@ -82,6 +82,7 @@ No dump of Acrobat's menu tree has been diffed against the registry yet (gap 24)
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-23 | minor | Screen resolution and ruler calibration for fixed zoom percentages (#739, PR #2263); page context menu recorded as shipped (it already was); #746 recorded as fixed |
 | 2026-10-21 | minor | Pages inspector thumbnail sizing (#3808), separate from page and Organize zoom; view setting retained on reload and exposed through UI control. Not persisted between sessions. |
 | 2026-10-15 | minor | A selected field nudges with the arrow keys in Prepare a form: a point, Shift ten points, one undo step per press (#2608) |
 | 2026-10-14 | minor | Full screen shows one fitted page (or spread) at a time on black with click and key paging, as Acrobat's Full Screen Mode (#379, #1459, #1353) |
