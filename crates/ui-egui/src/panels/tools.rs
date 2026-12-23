@@ -195,6 +195,16 @@ fn tool_row(ui: &mut egui::Ui, t: &Tokens, g: &ToolGroup, is_pinned: bool) -> (e
 }
 
 /// Draw the detail view for one tool group, dispatching its commands and tool-specific panels.
+/// The chip a tool row carries: only tools that aren't available yet have one (their milestone,
+/// or AI); a working tool needs no badge, and its name takes the room.
+fn availability_chip(availability: Availability) -> Option<&'static str> {
+    match availability {
+        Availability::Ready => None,
+        Availability::Planned(m) => Some(m),
+        Availability::Provider => Some("AI"),
+    }
+}
+
 fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static ToolGroup) {
     if g.id == "edit" {
         edit_panel(app, ui, t, g);
@@ -269,25 +279,26 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
                     17.0,
                     if ready { hue(g) } else { t.text_faint },
                 );
-                let (chip, fill, cfg) = match item.availability {
-                    Availability::Ready => (tl!("Ready"), Color32::from_rgb(0xDD, 0xF3, 0xE4), Color32::from_rgb(0x1E, 0x7B, 0x43)),
-                    Availability::Planned(m) => (m, t.pressed, t.text_muted),
-                    Availability::Provider => ("AI", t.pressed, t.text_muted),
+                let end = match availability_chip(item.availability) {
+                    Some(chip) => {
+                        let font = theme::semibold(9.5);
+                        let chip_label = tl!(chip).to_string();
+                        let w = crate::widgets::text_width(ui, &chip_label, &font);
+                        let r = Rect::from_center_size(body.right_center() - vec2(w / 2.0 + 10.0, 0.0), vec2(w + 10.0, 16.0));
+                        ui.painter().rect_filled(r, CornerRadius::same(4), t.pressed);
+                        ui.painter().text(r.center(), Align2::CENTER_CENTER, chip_label, font, t.text_muted);
+                        r.left()
+                    }
+                    None => body.right() - 6.0,
                 };
-                let font = theme::semibold(9.5);
-                let chip_label = tl!(chip).to_string();
-                let w = crate::widgets::text_width(ui, &chip_label, &font);
-                let r = Rect::from_center_size(body.right_center() - vec2(w / 2.0 + 10.0, 0.0), vec2(w + 10.0, 16.0));
-                row_label(ui, tl!(item.label), theme::regular(13.0), fg, body.left_center() + vec2(34.0, 0.0), r.left() - body.left() - 42.0);
-                ui.painter().rect_filled(r, CornerRadius::same(4), fill);
-                ui.painter().text(r.center(), Align2::CENTER_CENTER, chip_label, font, cfg);
+                row_label(ui, tl!(item.label), theme::regular(13.0), fg, body.left_center() + vec2(34.0, 0.0), end - body.left() - 42.0);
                 let resp = theme::hand(resp).on_hover_text(format!("{} — {}", tl!(item.label), item.command));
-                // An entry with further commands opens a menu; its caret goes before the chip.
+                // An entry with further commands opens a menu; its caret goes before the chip, if any.
                 if item.actions.is_empty() {
                     if resp.clicked() {
                         run = Some(item.command);
                     }
-                } else if let Some(cmd) = actions_menu(app, ui, &resp, item, r.left_center() - vec2(10.0, 0.0), fg) {
+                } else if let Some(cmd) = actions_menu(app, ui, &resp, item, egui::pos2(end - 10.0, body.center().y), fg) {
                     run = Some(cmd);
                 }
             }
@@ -324,5 +335,17 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static
     }
     if let Some(cmd) = run {
         app.run_command(cmd);
+    }
+}
+
+#[cfg(test)]
+mod chip_tests {
+    use super::*;
+
+    #[test]
+    fn only_unavailable_tools_carry_a_chip() {
+        assert_eq!(availability_chip(Availability::Ready), None);
+        assert_eq!(availability_chip(Availability::Planned("M7")), Some("M7"));
+        assert_eq!(availability_chip(Availability::Provider), Some("AI"));
     }
 }
