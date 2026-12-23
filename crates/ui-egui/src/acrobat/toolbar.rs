@@ -134,7 +134,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let mut action: Option<Action> = None;
 
     egui::Panel::top("acrobat-toolbar")
-        .exact_size(36.0)
+        .exact_size(40.0)
         .frame(egui::Frame::NONE.fill(t.chrome).stroke(egui::Stroke::new(1.0, t.divider)))
         .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
@@ -179,7 +179,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 let mut slider_zoom = (zoom * 100.0).clamp(8.0, 6400.0);
                 let slider_resp = ui.add_sized(
                     egui::Vec2::new(140.0, 24.0),
-                    egui::Slider::new(&mut slider_zoom, 8.0..=6400.0).logarithmic(true).suffix("%").show_value(true),
+                    egui::Slider::new(&mut slider_zoom, 8.0..=6400.0).logarithmic(true).show_value(false),
                 );
                 if slider_resp.changed() {
                     action = Some(Action::Zoom(slider_zoom / 100.0));

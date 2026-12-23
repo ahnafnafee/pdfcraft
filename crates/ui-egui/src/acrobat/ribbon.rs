@@ -21,11 +21,11 @@ use pdfcraft_engine::catalog::{Availability, ToolGroup, ToolItem, TOOL_GROUPS};
 use crate::theme::{self, Tokens};
 use crate::{Mode, PdfCraftApp, icons};
 
-const PANEL_H: f32 = 148.0;
+const PANEL_H: f32 = 160.0;
 const TAB_H: f32 = 32.0;
-const BODY_H: f32 = 112.0;
+const BODY_H: f32 = 124.0;
 /// Big ribbon button: icon on top, label under it (Acrobat style).
-const BIG: Vec2 = vec2(76.0, 80.0);
+const BIG: Vec2 = vec2(96.0, 80.0);
 fn active_tab_id() -> egui::Id {
     egui::Id::unique("acrobat-ribbon-active-tab")
 }
@@ -53,7 +53,8 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 ui.separator();
                 egui::ScrollArea::horizontal()
                     .id_salt("acrobat-ribbon-groups")
-                    .auto_shrink([true, false])
+                    .auto_shrink([false, false])
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 2.0;
