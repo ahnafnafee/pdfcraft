@@ -54,7 +54,7 @@ No dump of Acrobat's menu tree has been diffed against the registry yet (gap 24)
 | Cursor coordinates, line weights | yes | no | planned |
 | Measuring snap to paths, endpoints, midpoints, intersections | yes | yes | shipped |
 | Nudge selected objects with arrow keys (Shift for larger steps) | yes | yes in Edit text: a point, Shift ten points, for selected objects, images and an open paragraph's box (#1520); and in Prepare a form, for the selected field (#2608); a selected comment: a screen pixel, ⌘/Ctrl or Shift ten | shipped |
-| Single-key tool accelerators (H, V, Z, …) | yes, opt-in | no | planned |
+| Single-key tool accelerators (H, V, Z, …) | yes, opt-in | V select, H hand, C crop, S sticky note, X text box, U highlight, D draw (PR #10565); ignored with a modifier, while typing or behind a dialog | partial (always on, not rebindable; no Z) |
 | Context menus on pages, thumbnails, comments, fields | yes | pages (tool bar, copy, paste, add comment, bookmark, snapshot, edit, add text/image, delete page, export, find, rotate view, properties), thumbnails, comments, fields, links, images | shipped |
 | Comment pop-ups as movable windows, connector lines | yes | inline in the panel | planned |
 | Disabled commands explain why | no | yes | ahead |
@@ -82,6 +82,7 @@ No dump of Acrobat's menu tree has been diffed against the registry yet (gap 24)
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-23 | minor | Single-key tool shortcuts C, S, X, U, D (PR #10565) |
 | 2026-12-23 | minor | Screen resolution and ruler calibration for fixed zoom percentages (#739, PR #2263); page context menu recorded as shipped (it already was); #746 recorded as fixed |
 | 2026-10-21 | minor | Pages inspector thumbnail sizing (#3808), separate from page and Organize zoom; view setting retained on reload and exposed through UI control. Not persisted between sessions. |
 | 2026-10-15 | minor | A selected field nudges with the arrow keys in Prepare a form: a point, Shift ten points, one undo step per press (#2608) |
