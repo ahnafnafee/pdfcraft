@@ -17,6 +17,38 @@ pub(crate) const PREFERENCES_BUTTON_ROW: f32 = 52.0;
 
 /// The least height the scrolling settings are given in very small windows.
 pub(crate) const PREFERENCES_MIN_SCROLL: f32 = 60.0;
+/// The most of the window's height the dialog takes, and the tallest its settings ever scroll
+/// in, so it reads as a dialog over the document rather than a second window.
+pub(crate) const PREFERENCES_HEIGHT_SHARE: f32 = 0.7;
+pub(crate) const PREFERENCES_MAX_SCROLL: f32 = 620.0;
+/// The title row, search box and padding above the scrolling settings.
+pub(crate) const PREFERENCES_HEADER: f32 = 90.0;
+
+/// The width of the label column: every setting's controls start at the same x, and its hint
+/// and related checkboxes line up under them. A longer (translated) label wraps inside it.
+pub(crate) const LABEL_COLUMN: f32 = 176.0;
+/// Space between one setting and the next.
+pub(crate) const ROW_GAP: f32 = 8.0;
+
+/// The label cell of a setting row: [`LABEL_COLUMN`] wide whatever the label, centred on the
+/// row's controls.
+pub(crate) fn label_cell(ui: &mut egui::Ui, label: impl FnOnce(&mut egui::Ui) -> egui::Response) -> egui::Response {
+    let size = vec2(LABEL_COLUMN, ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true), |ui| {
+        ui.set_min_width(LABEL_COLUMN);
+        label(ui)
+    })
+    .inner
+}
+
+/// Content in the controls column, under a setting row: its hint, a related checkbox.
+pub(crate) fn under_controls<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.horizontal_top(|ui| {
+        ui.add_space(LABEL_COLUMN + ui.spacing().item_spacing.x);
+        ui.vertical(add).inner
+    })
+    .inner
+}
 
 /// A segmented pill control for mutually exclusive choices.
 ///
@@ -334,6 +366,25 @@ impl<'a> PrefSearchContext<'a> {
         self.label(ui, text, theme::regular(11.5), t.text_muted)
     }
 
+    /// A setting row: `label` in the label column, then `controls`, given the label's id.
+    pub fn row<R>(&mut self, ui: &mut egui::Ui, t: &Tokens, label: &str, controls: impl FnOnce(&mut Self, &mut egui::Ui, egui::Id) -> R) -> R {
+        ui.horizontal(|ui| {
+            let id = label_cell(ui, |ui| self.label_primary(ui, label, t)).id;
+            controls(self, ui, id)
+        })
+        .inner
+    }
+
+    /// A setting's hint, under its controls.
+    pub fn hint(&mut self, ui: &mut egui::Ui, text: &str, t: &Tokens) -> egui::Response {
+        under_controls(ui, |ui| self.label_secondary(ui, text, t))
+    }
+
+    /// A checkbox belonging to the setting above, under its controls.
+    pub fn sub_checkbox(&mut self, ui: &mut egui::Ui, checked: &mut bool, label: &str, t: &Tokens) -> egui::Response {
+        under_controls(ui, |ui| self.checkbox(ui, checked, label, t))
+    }
+
     pub fn card_title(&mut self, ui: &mut egui::Ui, title: &str, t: &Tokens) -> egui::Response {
         self.label(ui, title, theme::semibold(13.5), t.text)
     }
@@ -558,8 +609,7 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
 
 /// Content for Card 1: General & Interface
 fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
-        let label = ctx.label_primary(ui, tl!("Interface language"), t);
+    ctx.row(ui, t, tl!("Interface language"), |_, ui, label| {
         let (selected, picker) = {
             let drawable = |text: &str| picker_text_is_drawable(ui, text);
             let selected = crate::i18n::Lang::from_code(&app.language)
@@ -573,7 +623,7 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
         let before = app.language.clone();
         craft_ui::ComboBox::from_id_salt("interface-language")
             .selected_text(selected)
-            .width(160.0)
+            .width(180.0)
             .show_ui(ui, |ui| {
                 if ui.selectable_value(&mut app.language, crate::i18n::AUTO.to_string(), tl!("Auto")).clicked() {
                     ui.close();
@@ -585,21 +635,22 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
                 }
             })
             .response
-            .labelled_by(label.id);
+            .labelled_by(label);
         if app.language != before {
             crate::i18n::set_current(crate::i18n::Lang::from_pref(&app.language));
         }
+    });
+    ui.add_space(ROW_GAP);
 
-        ui.add_space(16.0);
+    ctx.row(ui, t, tl!("Interface size"), |_, ui, label| {
         use crate::ui_scale;
-        let label_size = ctx.label_primary(ui, tl!("Interface size"), t);
         let native = ui.ctx().native_pixels_per_point().unwrap_or(1.0);
         let auto_percent = ui_scale::percent(ui_scale::drawn(None, app.system_text_scale, native));
         let auto = crate::i18n::fmt(tl!("Auto ({percent}%)"), &[("percent", &auto_percent.to_string())]);
         let selected = app.ui_scale.map_or_else(|| auto.clone(), |f| format!("{}%", ui_scale::percent(f)));
         craft_ui::ComboBox::from_id_salt("interface-size")
             .selected_text(selected)
-            .width(130.0)
+            .width(180.0)
             .show_ui(ui, |ui| {
                 if ui.selectable_value(&mut app.ui_scale, None, auto).clicked() {
                     ui.close();
@@ -613,21 +664,21 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
                 }
             })
             .response
-            .labelled_by(label_size.id);
+            .labelled_by(label);
     });
-    ctx.label_secondary(ui, tl!("Auto follows the system's text size. Pages always render at the display's full resolution."), t);
-    ui.add_space(6.0);
+    ctx.hint(ui, tl!("Auto follows the system's text size. Pages always render at the display's full resolution."), t);
+    ui.add_space(ROW_GAP);
 
-    ui.horizontal(|ui| {
-        ctx.label_primary(ui, tl!("Tools panel side"), t);
+    ctx.row(ui, t, tl!("Tools panel side"), |ctx, ui, _| {
         let right = app.side_panels.tools_on_right();
         let mut side = if right { ToolsSide::Right } else { ToolsSide::Left };
         if ctx.pill_choice(ui, t, &mut side, &[(ToolsSide::Left, tl!("Left")), (ToolsSide::Right, tl!("Right"))]) {
             app.side_panels.tools_side = side;
         }
+    });
+    ui.add_space(ROW_GAP);
 
-        ui.add_space(16.0);
-        ctx.label_primary(ui, tl!("Navigation rail side"), t);
+    ctx.row(ui, t, tl!("Navigation rail side"), |ctx, ui, _| {
         let rail_right = app.side_panels.rail_on_right();
         let mut rside = if rail_right { ToolsSide::Right } else { ToolsSide::Left };
         let left_a11y = format!("{}: {}", tl!("Navigation rail side"), tl!("Left"));
@@ -636,10 +687,9 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
             app.side_panels.rail_side = rside;
         }
     });
-    ui.add_space(6.0);
+    ui.add_space(ROW_GAP);
 
-    ui.horizontal(|ui| {
-        ctx.label_primary(ui, tl!("Animation effects"), t);
+    ctx.row(ui, t, tl!("Animation effects"), |ctx, ui, _| {
         ctx.pill_choice(
             ui,
             t,
@@ -651,8 +701,18 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
             ],
         );
     });
-    ui.add_space(6.0);
 
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        ui.add_space(ROW_GAP);
+        ctx.row(ui, t, tl!("Recent files to keep"), |_, ui, label| {
+            ui.add(egui::DragValue::new(&mut app.recent_limit).range(0..=crate::RECENT_FILES_MAX)).labelled_by(label);
+        });
+        ctx.hint(ui, tl!("Lowering this forgets the oldest files. At 0 there is no list."), t);
+    }
+
+    // The on/off behaviours, together below the choices.
+    ui.add_space(ROW_GAP + 4.0);
     #[cfg(not(target_arch = "wasm32"))]
     ctx.checkbox(ui, &mut app.reopen_last_session, tl!("Reopen the files that were open when PdfCraft last closed"), t);
     #[cfg(not(target_arch = "wasm32"))]
@@ -660,16 +720,6 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
     #[cfg(not(target_arch = "wasm32"))]
     ctx.checkbox(ui, &mut app.reload_changed_files, tl!("Reload documents when their files change on disk"), t);
     ctx.checkbox(ui, &mut app.show_secured_notice, tl!("Show a notice when a document is secured"), t);
-
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        ui.horizontal(|ui| {
-            let label = ctx.label_primary(ui, tl!("Recent files to keep"), t);
-            ui.add(egui::DragValue::new(&mut app.recent_limit).range(0..=crate::RECENT_FILES_MAX)).labelled_by(label.id);
-        });
-        ctx.label_secondary(ui, tl!("Lowering this forgets the oldest files. At 0 there is no list."), t);
-    }
-
     if app.window_controls.is_some() {
         ctx.checkbox(ui, &mut app.system_title_bar, tl!("Use system title bar"), t).on_hover_text(tl!(
             "Show a basic title bar for the window buttons instead of the tab strip. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme."
@@ -690,8 +740,7 @@ fn card_appearance(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &m
 
 /// Content for Card 3: Documents and View
 fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
-        ctx.label_primary(ui, tl!("Default workspace mode"), t);
+    ctx.row(ui, t, tl!("Default workspace mode"), |ctx, ui, _| {
         ctx.pill_choice(
             ui,
             t,
@@ -705,12 +754,11 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
             ],
         );
     });
-    ctx.label_secondary(ui, tl!("Used when opening PDFs. An explicit launch or control mode takes precedence for the session."), t);
-    ui.add_space(6.0);
+    ctx.hint(ui, tl!("Used when opening PDFs. An explicit launch or control mode takes precedence for the session."), t);
+    ui.add_space(ROW_GAP);
 
     let defaults = &mut app.view_defaults;
-    ui.horizontal(|ui| {
-        ctx.label_primary(ui, tl!("Default page display"), t);
+    ctx.row(ui, t, tl!("Default page display"), |ctx, ui, _| {
         let mut layout_choice = defaults.layout;
         if ctx.pill_choice(ui, t, &mut layout_choice, &[(PageLayout::Single, tl!("Single page")), (PageLayout::TwoUp, tl!("Two-page view"))]) {
             defaults.layout = layout_choice;
@@ -720,12 +768,11 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
             defaults.continuous = continuous;
         }
     });
-    ctx.checkbox(ui, &mut defaults.show_page_gaps, tl!("Show gaps between pages"), t);
-    ctx.label_secondary(ui, tl!("Hide gaps to join page edges. Margins inside the PDF remain unchanged."), t);
-    ui.add_space(6.0);
+    ctx.sub_checkbox(ui, &mut defaults.show_page_gaps, tl!("Show gaps between pages"), t);
+    ctx.hint(ui, tl!("Hide gaps to join page edges. Margins inside the PDF remain unchanged."), t);
+    ui.add_space(ROW_GAP);
 
-    ui.horizontal(|ui| {
-        ctx.label_primary(ui, tl!("Default zoom"), t);
+    ctx.row(ui, t, tl!("Default zoom"), |ctx, ui, _| {
         ctx.pill_choice(
             ui,
             t,
@@ -737,12 +784,11 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
             (defaults.fit, defaults.zoom) = (Fit::None, percent / 100.0);
         }
     });
-    ctx.label_secondary(ui, tl!("Used when a PDF doesn't ask for a layout or zoom. Continuous scrolling never snaps between pages."), t);
-    ctx.checkbox(ui, &mut app.always_default_view, tl!("Always use my default zoom and page layout"), t);
-    ui.add_space(6.0);
+    ctx.sub_checkbox(ui, &mut app.always_default_view, tl!("Always use my default zoom and page layout"), t);
+    ctx.hint(ui, tl!("Used when a PDF doesn't ask for a layout or zoom. Continuous scrolling never snaps between pages."), t);
+    ui.add_space(ROW_GAP);
 
-    ui.horizontal(|ui| {
-        ctx.label_primary(ui, tl!("Units"), t);
+    ctx.row(ui, t, tl!("Units"), |ctx, ui, _| {
         ctx.pill_choice(
             ui,
             t,
@@ -755,16 +801,16 @@ fn card_documents_and_view(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens,
             ],
         );
     });
-    ctx.label_secondary(ui, tl!("For page sizes and margins."), t);
+    ctx.hint(ui, tl!("For page sizes and margins."), t);
+    ui.add_space(ROW_GAP);
     crate::screen_ppi::preferences_row(ui, app, t);
-    ui.add_space(6.0);
+    ui.add_space(ROW_GAP);
     scrolling(ui, app, t, ctx);
 }
 
 /// The scroll speed and the middle button's direction, in Card 3.
 fn scrolling(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
-        ctx.label_primary(ui, tl!("Scroll speed (mouse wheel and arrow keys)"), t);
+    ctx.row(ui, t, tl!("Scroll speed"), |ctx, ui, _| {
         ctx.pill_choice(
             ui,
             t,
@@ -776,18 +822,17 @@ fn scrolling(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut Pre
             ],
         );
     });
-    ui.add_space(6.0);
-    ctx.checkbox(ui, &mut app.invert_middle_drag, tl!("Invert middle-button drag"), t);
-    ctx.label_secondary(ui, tl!("Panning or auto-scrolling with the middle (wheel) button moves the page the other way."), t);
+    ctx.hint(ui, tl!("For the mouse wheel and the arrow keys."), t);
+    ctx.sub_checkbox(ui, &mut app.invert_middle_drag, tl!("Invert middle-button drag"), t);
+    ctx.hint(ui, tl!("Panning or auto-scrolling with the middle (wheel) button moves the page the other way."), t);
 }
 
 /// Content for Card 4: Identity
 fn card_identity(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
-    ui.horizontal(|ui| {
-        let label = ctx.label_primary(ui, tl!("Name on new comments"), t);
-        ui.add(crate::widgets::line(&mut app.comment_prefs.author).desired_width(240.0).char_limit(crate::MAX_AUTHOR_CHARS)).labelled_by(label.id);
+    ctx.row(ui, t, tl!("Name on new comments"), |_, ui, label| {
+        ui.add(crate::widgets::line(&mut app.comment_prefs.author).desired_width(240.0).char_limit(crate::MAX_AUTHOR_CHARS)).labelled_by(label);
     });
-    ctx.checkbox(ui, &mut app.comment_prefs.hide_empty_highlight_hover, tl!("Hide hover previews for highlights without comment text"), t);
+    ctx.sub_checkbox(ui, &mut app.comment_prefs.hide_empty_highlight_hover, tl!("Hide hover previews for highlights without comment text"), t);
 }
 
 /// Content for Card 5: Fill & Sign
@@ -832,8 +877,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
     use pdfcraft_engine::dates::{DATE_FORMATS, DATE_LANGUAGES, MAX_DATE_FORMAT_CHARS};
     ctx.label(ui, tl!("Date format"), theme::semibold(12.5), t.text);
     let sample = |app: &PdfCraftApp, f: &str| format!("{}   {f}", app.date_text(Some(f)).unwrap_or_default());
-    ui.horizontal(|ui| {
-        let label = ctx.label_primary(ui, tl!("Fill & Sign dates"), t);
+    ctx.row(ui, t, tl!("Fill & Sign dates"), |_, ui, label| {
         let current = app.session.date_format().to_string();
         let selected = if DATE_FORMATS.contains(&current.as_str()) { sample(app, &current) } else { tl!("Custom").to_string() };
         craft_ui::ComboBox::from_id_salt("date-format")
@@ -848,12 +892,12 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
                 }
             })
             .response
-            .labelled_by(label.id);
+            .labelled_by(label);
     });
-    ui.horizontal(|ui| {
-        let label = ctx.label_primary(ui, tl!("Pattern"), t);
+    ui.add_space(ROW_GAP);
+    ctx.row(ui, t, tl!("Pattern"), |ctx, ui, label| {
         let mut text = app.date_format_draft.clone().unwrap_or_else(|| app.session.date_format().to_string());
-        let edit = ui.add(egui::TextEdit::singleline(&mut text).desired_width(160.0).char_limit(MAX_DATE_FORMAT_CHARS)).labelled_by(label.id);
+        let edit = ui.add(egui::TextEdit::singleline(&mut text).desired_width(160.0).char_limit(MAX_DATE_FORMAT_CHARS)).labelled_by(label);
         if edit.changed() {
             let _ = app.session.set_date_format(&text);
             app.date_format_draft = Some(text.clone());
@@ -877,10 +921,10 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
             tl!("{chars} can't be written into the PDF yet: Fill & Sign text is Western European only. Pick a numeric format such as dd.mm.yyyy."),
             &[("chars", &bad)],
         );
-        ctx.label(ui, &bad_msg, theme::regular(13.0), Color32::from_rgb(0xD1, 0x3B, 0x3B));
+        under_controls(ui, |ui| ctx.label(ui, &bad_msg, theme::regular(12.5), Color32::from_rgb(0xD1, 0x3B, 0x3B)));
     }
-    ui.horizontal(|ui| {
-        let label = ctx.label_primary(ui, tl!("Language"), t);
+    ui.add_space(ROW_GAP);
+    ctx.row(ui, t, tl!("Language"), |_, ui, label| {
         let (follow, selected, current, names) = {
             let drawable = |text: &str| picker_text_is_drawable(ui, text);
             let interface = crate::i18n::current().picker_name(drawable);
@@ -908,7 +952,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
                 }
             })
             .response
-            .labelled_by(label.id);
+            .labelled_by(label);
     });
     let date_help = crate::i18n::fmt(
         tl!(
@@ -916,7 +960,7 @@ fn date_format(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut P
         ),
         &[("escape", "\\")],
     );
-    ctx.label_secondary(ui, &date_help, t);
+    ctx.hint(ui, &date_help, t);
 }
 
 /// Reading colours settings: presets, preview and custom replacement options.

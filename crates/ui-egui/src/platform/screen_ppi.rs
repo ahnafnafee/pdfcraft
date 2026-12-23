@@ -68,7 +68,7 @@ pub fn parse(value: &str) -> Result<Option<f32>, String> {
 /// Preferences ▸ Documents and view: the Screen resolution row, with Calibrate….
 pub(crate) fn preferences_row(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) {
     ui.horizontal(|ui| {
-        ui.label(tl!("Screen resolution"));
+        crate::dialogs::preferences::label_cell(ui, |ui| ui.label(tl!("Screen resolution")));
         widgets::radio_value(ui, &mut app.screen_ppi, None, tl!("Standard (96 ppi)"));
         // Custom starts from what Standard draws at on this display, so choosing it changes nothing yet.
         let standard = (96.0 * ui.ctx().pixels_per_point()).clamp(MIN, MAX);
@@ -83,13 +83,15 @@ pub(crate) fn preferences_row(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Toke
             app.dialog = Some(Dialog::CalibrateScreen);
         }
     });
-    ui.label(
-        egui::RichText::new(tl!(
-            "The screen's own pixels per inch. Calibrate with a ruler so that Actual size (100%) shows pages at their real size."
-        ))
-        .small()
-        .color(t.text_muted),
-    );
+    crate::dialogs::preferences::under_controls(ui, |ui| {
+        ui.label(
+            egui::RichText::new(tl!(
+                "The screen's own pixels per inch. Calibrate with a ruler so that Actual size (100%) shows pages at their real size."
+            ))
+            .font(theme::regular(11.5))
+            .color(t.text_muted),
+        )
+    });
 }
 
 /// The Calibrate screen window: lines of the whole width, a half and a quarter of the window,

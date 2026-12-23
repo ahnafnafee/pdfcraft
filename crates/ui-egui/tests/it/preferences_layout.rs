@@ -92,15 +92,32 @@ fn the_dialog_opens_at_its_full_size_and_does_not_grow_afterwards() {
 }
 
 #[test]
-fn a_very_tall_window_does_not_leave_a_blank_gap_above_ok() {
-    // The settings are some 1 400 pt tall; in a taller window the scroll area is not stretched
-    // past them.
-    let mut h = harness(2600.0);
-    h.run_steps(6);
-    let ok = h.get_by_label("OK").rect();
-    let last = h.get_by_label_contains("Enable Acrobat JavaScript").rect();
-    assert!(on_screen(ok, 2600.0) && on_screen(last, 2600.0), "{last:?} {ok:?}");
-    assert!(ok.min.y - last.max.y < 120.0, "a gap of {} pt between the last setting and OK", ok.min.y - last.max.y);
+fn the_dialog_takes_at_most_two_thirds_of_a_tall_window() {
+    // It used to fill the window down to a fixed margin, so in a tall window it read as a
+    // second window over the document. Now it stops at about two thirds, and the settings scroll.
+    for height in [806.0, 1100.0, 2600.0] {
+        let h = harness(height);
+        let title = h.get_by(|n| n.role() == egui::accesskit::Role::Label && n.value().as_deref() == Some("Preferences")).rect();
+        let ok = h.get_by_label("OK").rect();
+        assert!(on_screen(ok, height) && on_screen(title, height), "{height}: {title:?} {ok:?}");
+        let tall = ok.max.y - title.min.y;
+        assert!(tall <= height * 0.72, "{height}: the dialog is {tall} pt tall");
+        assert!(tall <= 800.0, "{height}: the dialog is {tall} pt tall");
+    }
+}
+
+/// Every setting row starts its controls at one x, so the cards read as a two-column grid.
+#[test]
+fn setting_controls_line_up_in_one_column() {
+    let h = harness(2600.0);
+    let x = |label: &str| h.get_by_label(label).rect().min.x;
+    let column = x("Interface size");
+    for label in ["Interface language", "Appearance mode", "Name on new comments"] {
+        assert!((x(label) - column).abs() < 1.0, "{label} at {} vs {column}", x(label));
+    }
+    // The pills of the rows below start at the same x as the combo boxes above.
+    let pill = h.get_by_label("Navigation rail side: Left").rect().min.x;
+    assert!((pill - column).abs() < 6.0, "rail side pill at {pill} vs {column}");
 }
 
 #[test]

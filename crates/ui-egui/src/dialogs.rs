@@ -14,7 +14,7 @@ pub(super) mod credits;
 pub(super) mod marks_ui;
 pub(super) mod pageboxes;
 pub(super) mod palette;
-pub(super) mod preferences;
+pub(crate) mod preferences;
 mod prompts;
 pub(super) mod protect;
 pub(super) mod standards_ui;
@@ -1373,7 +1373,17 @@ fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendin
     ui.add_space(10.0);
     // The settings outgrow a short window: scroll them rather than run off the screen.
     // The OK row stays below the scroll, in reach however far the settings are scrolled.
-    let max = (ui.ctx().content_rect().height() - 120.0 - preferences::PREFERENCES_BUTTON_ROW - 40.0).max(preferences::PREFERENCES_MIN_SCROLL);
+    let room = ui.ctx().content_rect().height();
+    // At most about two thirds of the window (and never taller than the settings need to read
+    // comfortably), so the dialog sits over the document instead of filling it.
+    let fitted = (room - 120.0 - preferences::PREFERENCES_BUTTON_ROW - 40.0)
+        .min(room * preferences::PREFERENCES_HEIGHT_SHARE - preferences::PREFERENCES_BUTTON_ROW - preferences::PREFERENCES_HEADER);
+    // Constant bounds, MIN below MAX, so `clamp` can't panic; a NaN window height scrolls at the most.
+    let max = if fitted.is_finite() {
+        fitted.clamp(preferences::PREFERENCES_MIN_SCROLL, preferences::PREFERENCES_MAX_SCROLL)
+    } else {
+        preferences::PREFERENCES_MAX_SCROLL
+    };
     // A scroll area starts from the room the dialog offers it, and a modal offers more
     // each frame for the first few, so with OK outside the scroll the dialog would grow
     // over those frames. Asking for the full height as the least it may scroll in
