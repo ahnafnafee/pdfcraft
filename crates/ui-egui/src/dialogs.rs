@@ -30,7 +30,7 @@ const INFO_KEYS: [&str; 4] = ["Title", "Author", "Subject", "Keywords"];
 
 /// What the dialog's widgets asked for this frame; acted on after the modal is drawn.
 #[derive(Default)]
-pub(crate) struct Pending {
+struct Pending {
     apply: bool,
     split_now: Option<crate::SplitPlan>,
     split_ready: Option<crate::SplitPlan>,
@@ -117,7 +117,14 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
         app.refresh_space_audit();
     }
     // Seed the editable Description fields from the document when the dialog opens.
-    seed_properties_drafts(app, true);
+    if let (Dialog::Properties(_), Some((_, id))) = (dialog, app.active_ids())
+        && app.props_draft.as_ref().is_none_or(|(d, _)| *d != id)
+        && let Some(doc) = app.session.get(id)
+    {
+        app.props_draft = Some((id, INFO_KEYS.map(|k| doc.info_value(k).unwrap_or_default())));
+        app.view_draft = Some((id, doc.initial_view()));
+        app.custom_draft = Some((id, crate::CustomDraft { props: doc.custom_info(), ..Default::default() }));
+    }
     let mut req = Pending::default();
     let modal = widgets::show_modal(ctx, "dialog", |ui| {
         ui.set_width(match dialog {
@@ -134,27 +141,6 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
         }
     });
     finish_dialog(app, dialog, modal.should_close(), &mut req);
-}
-
-/// Seed the editable Description / Initial View / Custom drafts from the active
-/// document. With `from_dialog`, only when the open dialog is Properties; without
-/// it, whenever the Acrobat right pane's Properties tab draws (it re-hosts the
-/// same body and shares the same drafts).
-pub(crate) fn seed_properties_drafts(app: &mut PdfCraftApp, from_dialog: bool) {
-    let active = if from_dialog {
-        matches!(app.dialog, Some(Dialog::Properties(_)))
-    } else {
-        true
-    };
-    if active
-        && let Some((_, id)) = app.active_ids()
-        && app.props_draft.as_ref().is_none_or(|(d, _)| *d != id)
-        && let Some(doc) = app.session.get(id)
-    {
-        app.props_draft = Some((id, INFO_KEYS.map(|k| doc.info_value(k).unwrap_or_default())));
-        app.view_draft = Some((id, doc.initial_view()));
-        app.custom_draft = Some((id, crate::CustomDraft { props: doc.custom_info(), ..Default::default() }));
-    }
 }
 
 /// The dialog's content. Returns `false` when it has its own buttons and no footer is wanted.
@@ -476,7 +462,7 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
 }
 
 /// `Dialog::Properties(tab)` content. Returns `false` when it has its own buttons and no footer is wanted.
-pub(crate) fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending, tab: PropsTab) -> bool {
+fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pending, tab: PropsTab) -> bool {
     let t = Tokens::get(ui.ctx());
     ui.label(egui::RichText::new(tl!("Document Properties")).font(theme::semibold(18.0)));
     ui.add_space(8.0);
@@ -904,50 +890,6 @@ pub(crate) fn dialog_properties(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &
         });
     });
     true
-}
-
-/// Re-hosted `Dialog::Properties` body for the Acrobat right pane
-/// (`acrobat::right_pane`): the same `dialog_properties` + `dialog_footer`
-/// the modal uses, drawing into a docked panel instead of a modal. Tab
-/// clicks are translated from `Pending::next` back into `tab`; OK applies
-/// `draft_changes` exactly as `finish_edits` does for the dialog, Cancel /
-/// Close only discard the drafts. The modal dialog is untouched.
-pub(crate) fn properties_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, tab: &mut PropsTab) {
-    seed_properties_drafts(app, false);
-    if *tab == PropsTab::Fonts
-        && let Some((_, id)) = app.active_ids()
-    {
-        app.session.refresh_fonts(id);
-    }
-    if *tab == PropsTab::SpaceAudit {
-        app.refresh_space_audit();
-    }
-    let mut req = Pending::default();
-    if dialog_properties(ui, app, &mut req, *tab) {
-        dialog_footer(ui, app, Dialog::Properties(*tab), &mut req);
-    }
-    if let Some(Dialog::Properties(next_tab)) = req.next.take() {
-        *tab = next_tab;
-    }
-    if req.apply
-        && let Some(edits) = draft_changes(app)
-    {
-        app.apply_edit(pdfcraft_engine::Edit::Batch { label: "Change document properties".into(), edits });
-        app.props_draft = None;
-        app.view_draft = None;
-        app.custom_draft = None;
-    }
-    if req.close {
-        app.props_draft = None;
-        app.view_draft = None;
-        app.custom_draft = None;
-    }
-    if let Some(cmd) = req.link_command {
-        app.execute(cmd);
-    }
-    if let Some(n) = req.open_revision {
-        app.open_revision(n);
-    }
 }
 
 /// `Dialog::Split` content. Returns `false` when it has its own buttons and no footer is wanted.

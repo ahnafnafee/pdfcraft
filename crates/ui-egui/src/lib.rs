@@ -35,7 +35,6 @@ macro_rules! tl_ctx {
     };
 }
 pub mod canvas;
-mod acrobat;
 mod chrome;
 mod image_engine;
 pub use combine_grid::ThumbState as CombineThumb;
@@ -298,8 +297,6 @@ pub struct PdfCraftApp {
     /// Comment author, per-tool colours and widths, pin.
     pub comment_prefs: comments::CommentPrefs,
     pub(crate) hotbar: hotbar::Hotbar,
-    /// Acrobat shell (menu/ribbon/toolbar/nav) instead of mode_bar + side_panels.
-    pub acrobat_shell: bool,
     /// Resolved colours, including the current OS theme when following the system.
     pub theme: ThemeKind,
     pub theme_preference: ThemePreference,
