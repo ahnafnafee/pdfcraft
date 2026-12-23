@@ -1498,16 +1498,22 @@ fn typing_in_one_tab_never_reaches_another_tabs_added_text() {
 fn rail_page_and_zoom_fields_match_and_fit_the_rail() {
     let mut h = harness();
     h.run_steps(3);
-    // The rail is 49 pt wide at the window's right edge (1400 pt wide), inside a 1 pt border.
-    let (rail_left, rail_right) = (1400.0 - 49.0 + 1.0, 1400.0 - 1.0);
+    // The rail is 59 pt wide at the window's right edge (1400 pt wide), inside a 1 pt border.
+    let (rail_left, rail_right) = (1400.0 - 59.0 + 1.0, 1400.0 - 1.0);
     let rail = h.get_by_label("Bookmarks").rect();
     for zoom in ["100", "6400"] {
         h.state_mut().set_option("zoom", zoom).unwrap();
         h.run_steps(3);
         let (page, field) = (h.get_by_label("Current page").rect(), h.get_by_label("Zoom").rect());
         assert_eq!((page.width(), page.height()), (field.width(), field.height()), "{page:?} vs {field:?}");
-        assert!(page.width() <= 42.0 && page.height() == 22.0, "{page:?}");
+        // Full size: room for "6400%" without crowding, and zoom buttons as large as the field is tall.
+        assert_eq!((page.width(), page.height()), (46.0, 24.0), "{page:?}");
         let buttons = [h.get_by_label_contains("Zoom out (").rect(), h.get_by_label_contains("Zoom in (").rect()];
+        assert!(buttons.iter().all(|b| b.width() == 24.0 && b.height() == 24.0), "{buttons:?}");
+        // The zoom group stands apart from the page group above and the view buttons below.
+        let fit = h.get_by_label("Toggle fit page / fit width").rect();
+        let next = h.get_by_label("Next page").rect();
+        assert!(fit.top() - buttons[0].bottom() >= 6.0 && field.top() - next.bottom() >= 6.0, "{next:?} {field:?} {buttons:?} {fit:?}");
         // Each field's 1 pt border, and the buttons, at least 2 pt inside the rail.
         for r in [page.expand(1.0), field.expand(1.0), buttons[0], buttons[1]] {
             assert!(

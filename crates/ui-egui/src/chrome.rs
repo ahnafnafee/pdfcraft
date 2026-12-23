@@ -525,12 +525,20 @@ pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 }
 
 /// The widest and the height of the rail's page and zoom fields, inside their 1 pt border.
-const RAIL_FIELD_SIZE: [f32; 2] = [42.0, 22.0];
+const RAIL_FIELD_SIZE: [f32; 2] = [46.0, 24.0];
 /// Padding inside the rail's page and zoom fields.
 const RAIL_FIELD_MARGIN: egui::Vec2 = egui::vec2(1.0, 4.0);
 /// Clear space between a field's border and each edge of the rail's column, so a border never
 /// lands on the rail's own edge when a fractional display scale rounds it.
 const RAIL_FIELD_GAP: f32 = 3.0;
+/// The rail's width, with its 1 pt border either side: room for a [`RAIL_FIELD_SIZE`] field and
+/// two full-size zoom buttons side by side.
+const RAIL_WIDTH: f32 = 59.0;
+/// The zoom out and in buttons, side by side under the zoom field.
+const RAIL_ZOOM_BUTTON: f32 = 24.0;
+/// Space between the rail's controls, and between its groups (pages, zoom, view).
+const RAIL_SPACING: f32 = 3.0;
+const RAIL_GROUP_GAP: f32 = 8.0;
 /// The rail fields' font size, and the smallest it shrinks to for a long zoom such as "6400%".
 const RAIL_FONT: f32 = 12.0;
 const RAIL_FONT_MIN: f32 = 8.0;
@@ -557,7 +565,7 @@ fn rail_field_font(ui: &egui::Ui, text: &str, width: f32) -> egui::FontId {
 }
 
 /// The rail's scrollbar: 3 pt wide, floating, 1 pt from the edge, so it fits in the gap the 34 pt
-/// panel buttons leave in the 45 pt column.
+/// panel buttons leave in the rail's column.
 fn rail_scroll_style() -> egui::style::ScrollStyle {
     egui::style::ScrollStyle {
         bar_width: 3.0,
@@ -629,13 +637,13 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     ui.spacing_mut().scroll = rail_scroll_style();
     let rail = Rail::new(egui::Id::unique("rail"))
         .edge(app.side_panels.rail_edge())
-        .width(49.0)
+        .width(RAIL_WIDTH)
         .frame(egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin::symmetric(1, 8)).stroke(Stroke::new(1.0, t.divider)))
         .show(ui, &items, app.right.as_ref(), |ui| {
             // Page navigation cluster at the bottom, a panel of its own so that in a short
             // window the buttons above scroll instead of running into it (#3282).
             ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.spacing_mut().item_spacing.y = RAIL_SPACING;
                 let right = app.side_panels.rail_on_right();
                 let dock_tip = if right { tl!("Dock navigation rail on Left") } else { tl!("Dock navigation rail on Right") };
                 if icons::button(ui, if right { "panel-left" } else { "panel-right" }, 32.0, false, dock_tip).clicked() {
@@ -660,11 +668,12 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     view.fit = if view.fit == Fit::Width { Fit::Page } else { Fit::Width };
                     view.goto = Some((view.current, 0.0));
                 }
+                ui.add_space(RAIL_GROUP_GAP);
                 // Out and in side by side right under the zoom field, so they are found with it.
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
                     // Two buttons across the rail, clear of its edges like the fields.
-                    let side = ((ui.available_width() - 2.0 * RAIL_FIELD_GAP) / 2.0).floor().clamp(12.0, 22.0);
+                    let side = ((ui.available_width() - 2.0 * RAIL_FIELD_GAP) / 2.0).floor().clamp(12.0, RAIL_ZOOM_BUTTON);
                     ui.add_space(((ui.available_width() - 2.0 * side) / 2.0).max(0.0));
                     let tip = crate::commands::key_tip(ui.ctx(), tl!("Zoom out ({key})"), crate::commands::ZOOM_OUT);
                     if icons::button(ui, "zoom-out", side, false, &tip).clicked() {
@@ -706,7 +715,7 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                         view.set_zoom(zoom);
                     }
                 }
-                ui.add_space(6.0);
+                ui.add_space(RAIL_GROUP_GAP);
                 if icons::button(ui, "chevron-down", 30.0, false, tl!("Next page")).clicked() {
                     view.step_page(true);
                 }
@@ -860,6 +869,11 @@ mod page_position_tests {
         let width = super::rail_field_width(45.0);
         assert_eq!(width, 45.0 - 2.0 * (super::RAIL_FIELD_GAP + 1.0));
         assert_eq!(super::rail_field_width(200.0), super::RAIL_FIELD_SIZE[0], "never wider than the usual field");
+        // The rail leaves 5 pt of border, margin and the panel's own inset (measured): a full
+        // field and two full zoom buttons fit.
+        let column = super::RAIL_WIDTH - 5.0;
+        assert_eq!(super::rail_field_width(column), super::RAIL_FIELD_SIZE[0]);
+        assert!(2.0 * super::RAIL_ZOOM_BUTTON + 2.0 * super::RAIL_FIELD_GAP <= column);
         assert_eq!(super::rail_field_width(0.0), 16.0, "never collapses");
         assert_eq!(super::rail_field_width(f32::NAN), super::RAIL_FIELD_SIZE[0]);
     }

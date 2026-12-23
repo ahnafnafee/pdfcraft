@@ -1736,8 +1736,8 @@ fn short_window_rail_buttons_scroll_clear_of_page_navigation() {
         });
         crate::support::settle(&mut h);
         let in_rail = |r: egui::Rect| match side {
-            ToolsSide::Left => r.right() <= 48.0,
-            ToolsSide::Right => r.left() >= width - 48.0,
+            ToolsSide::Left => r.right() <= 59.0,
+            ToolsSide::Right => r.left() >= width - 59.0,
         };
         let rail = |h: &Harness<'static, PdfCraftApp>, label: &str| {
             h.query_all_by_label(label).map(|n| n.rect()).find(|r| in_rail(*r)).unwrap_or_else(|| panic!("{label} in the rail"))

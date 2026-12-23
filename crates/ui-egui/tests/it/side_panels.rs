@@ -49,8 +49,8 @@ fn rail_is_outermost_then_tools_then_the_side_panel_then_the_page() {
     // Tools on the left: the page between Tools and the side panel, the rail at the right edge.
     let h = harness(|app| app.set_option("panel", "bookmarks").unwrap());
     let (r, s, t) = (rail(&h), side(&h), tools(&h));
-    assert!(r.right() > WIDTH - 12.0, "{r:?}");
-    assert!(s.right() < r.left() && s.left() > WIDTH - 48.0 - 340.0, "{s:?} {r:?}");
+    assert!(r.right() > WIDTH - 16.0, "{r:?}");
+    assert!(s.right() < r.left() && s.left() > WIDTH - 59.0 - 340.0, "{s:?} {r:?}");
     assert!(t.left() < 48.0, "{t:?}");
     // Tools on the right: rail, Tools, side panel, page.
     let h = harness(|app| {
@@ -58,9 +58,9 @@ fn rail_is_outermost_then_tools_then_the_side_panel_then_the_page() {
         app.set_option("panel", "bookmarks").unwrap();
     });
     let (r, s, t) = (rail(&h), side(&h), tools(&h));
-    assert!(r.right() > WIDTH - 12.0, "{r:?}");
-    assert!(t.right() < r.left() && t.left() > WIDTH - 48.0 - 280.0, "{t:?} {r:?}");
-    assert!(s.right() < t.left() && s.left() > WIDTH - 48.0 - 280.0 - 340.0, "{s:?} {t:?}");
+    assert!(r.right() > WIDTH - 16.0, "{r:?}");
+    assert!(t.right() < r.left() && t.left() > WIDTH - 59.0 - 280.0, "{t:?} {r:?}");
+    assert!(s.right() < t.left() && s.left() > WIDTH - 59.0 - 280.0 - 340.0, "{s:?} {t:?}");
 }
 
 #[test]
